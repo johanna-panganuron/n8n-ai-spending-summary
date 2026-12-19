@@ -1,0 +1,249 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "1fe00218-e2b4-48c2-a204-34fd6d295f33",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a3f0c1bc-b7cd-40ff-813e-b149ada2c511",
+      "name": "Webhook",
+      "webhookId": "1fe00218-e2b4-48c2-a204-34fd6d295f33"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst total = body.categories.reduce((s, c) => s + c.amount, 0);\nconst allowed = [...body.categories.map(c => c.amount), total];\nreturn [{ json: { ...body, total, allowed } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a494cbc0-187e-41d5-b14d-65a495162da1",
+      "name": "Prepare"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Write a 3-sentence spending summary for {{ $json.month }}. Use only these numbers: {{ JSON.stringify($json.categories) }} and the total {{ $json.total }}. Do not state any other figure."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "46bc0f6d-9fd8-48f2-a884-80db0537ebef",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RMn2m0eQxOiNAqH3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Prepare').first().json;\nconst summary = $input.first().json.content.parts.map(p => p.text || '').join(' ');\nconst found = (summary.match(/\\d[\\d,]*\\.?\\d*/g) || []).map(n => Number(n.replace(/,/g, '')));\nconst bad = found.filter(n => !prep.allowed.includes(n));\nreturn [{ json: { ok: bad.length === 0, bad, summary } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "e5afc2f5-cff0-4e52-ae92-f935418bbf00",
+      "name": "Check"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "56796fc9-de74-4a5a-a128-20aed681e6c0",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "cb81dd25-5177-42ad-ae44-7c06d2460f87",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "faba77a6-fba7-494e-a403-faa10be4bb53",
+              "name": "status",
+              "value": "approved",
+              "type": "string"
+            },
+            {
+              "id": "06d88d06-d581-486c-9941-bd2569b0af47",
+              "name": "summary",
+              "value": "={{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "1e0488b5-3ebc-4162-8a62-d56ed98444b9",
+      "name": "Approved"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fa561870-ceef-449b-b971-314e2cb54601",
+              "name": "status",
+              "value": "needs review",
+              "type": "string"
+            },
+            {
+              "id": "f21b449b-db8e-419e-9e94-5288de0eda9b",
+              "name": "bad",
+              "value": "={{ JSON.stringify($json.bad) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        96
+      ],
+      "id": "9f0a9d90-313c-463c-af8d-cf8ac00e8b10",
+      "name": "Needs Review"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fcf46427-8fe9-489a-9cac-23e6ed0cebdd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d06fcdf642208d77ab76106e5909c90216c7df134fafddab13f9c3618054697d"
+  },
+  "nodeGroups": [],
+  "id": "IaXORIXxJNI9drv3",
+  "tags": []
+}
