@@ -4,7 +4,7 @@ An n8n workflow that takes monthly spending data, asks an LLM (Google Gemini) to
 
 Built as a hands-on project for LLM API integration, webhook automation, and guarding against made-up numbers in LLM output.
 
-![Workflow canvas](docs/workflow.png)
+![Workflow canvas](workflow.png)
 
 ## How it works
 
